@@ -566,6 +566,33 @@ test("local $ref resolution unescapes JSON Pointer tokens", () => {
   }
 });
 
+test("local $ref resolution preserves empty JSON Pointer tokens", () => {
+  const defEmpty = fromJSONSchema({
+    $defs: { "": { type: "number" } },
+    $ref: "#/$defs/",
+  });
+  expect(defEmpty.safeParse(42).success).toBe(true);
+  expect(defEmpty.safeParse("oops").success).toBe(false);
+
+  const nestedEmpty = fromJSONSchema({
+    $defs: { "": { type: "object", properties: { x: { type: "string" } } } },
+    $ref: "#/$defs//properties/x",
+  });
+  expect(nestedEmpty.safeParse("ok").success).toBe(true);
+  expect(nestedEmpty.safeParse(1).success).toBe(false);
+
+  const rootEmpty = fromJSONSchema({
+    "": { type: "boolean" },
+    type: "object",
+    properties: { flag: { $ref: "#/" } },
+  } as any);
+  expect(rootEmpty.safeParse({ flag: true }).success).toBe(true);
+  expect(rootEmpty.safeParse({ flag: {} }).success).toBe(false);
+
+  expect(() => fromJSONSchema({ $defs: {}, $ref: "#/$defs/" })).toThrow("Reference not found");
+  expect(() => fromJSONSchema({ type: "object", properties: { a: { $ref: "#/" } } })).toThrow("Reference not found");
+});
+
 test("circular $ref with lazy", () => {
   const schema = fromJSONSchema({
     $defs: {
